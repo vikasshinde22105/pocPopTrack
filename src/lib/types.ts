@@ -38,6 +38,10 @@ export interface SaleDeal {
   dealDate: string;
   stampDuty: number;
   registrationFee: number;
+  /** Parsed tower/wing from import (e.g. K1, ए-9) */
+  wing?: string;
+  /** Parsed flat/unit number from import */
+  flatUnit?: string;
 }
 
 export interface RentDeal {
@@ -50,4 +54,6 @@ export interface RentDeal {
   floor: string;
   dealDate: string;
   furnishing: string;
+  wing?: string;
+  flatUnit?: string;
 }

@@ -11,16 +11,18 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "PropTrack — Real Estate Price Tracker",
+  title: "PropTrack — Fair price & transactions from registrations",
   description:
-    "Track property prices, compare societies, and explore real estate trends across cities.",
+    "Government registration data for Indian real estate — fair price bands, trends, and deal checks. Not a listings site.",
 };
 
 const NAV_LINKS = [
   { href: "/", label: "Home" },
+  { href: "/check-deal", label: "Check deal" },
   { href: "/compare", label: "Compare" },
   { href: "/areas", label: "Areas" },
   { href: "/calculator", label: "Calculator" },
+  { href: "/dashboard", label: "Dashboard" },
 ];
 
 export default function RootLayout({
@@ -30,7 +32,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className={inter.variable}>
-      <body className="min-h-screen flex flex-col font-[family-name:var(--font-inter)]">
+      <body className="min-h-screen flex flex-col font-[family-name:var(--font-inter)] bg-[var(--pt-surface-muted)] text-[var(--pt-text)]">
         <header className="sticky top-0 z-50 bg-[#0f172a] text-white shadow-lg">
           <div className="mx-auto max-w-7xl flex items-center justify-between px-4 sm:px-6 lg:px-8 h-16">
             <Link href="/" className="flex items-center gap-2.5 group">
@@ -67,10 +69,12 @@ export default function RootLayout({
                   PropTrack
                 </span>
               </div>
-              <p className="text-sm">
-                &copy; {new Date().getFullYear()} PropTrack. All rights
-                reserved.
-              </p>
+              <div className="flex flex-wrap items-center gap-4 text-sm">
+                <Link href="/alerts" className="hover:text-slate-300 transition-colors">
+                  Alerts
+                </Link>
+                <span>&copy; {new Date().getFullYear()} PropTrack</span>
+              </div>
             </div>
           </div>
         </footer>

@@ -1,7 +1,34 @@
 import fs from 'fs';
 import path from 'path';
 import type { City, Area, Society, SaleDeal, RentDeal } from './types';
-import type { ParsedXlsResult } from './xlsParser';
+import type { ParsedRentDeal, ParsedSaleDeal, ParsedXlsResult } from './xlsParser';
+import { resolveSocietyMapCenter } from './societyMapCenter';
+
+function formatImportedSaleFlatType(d: ParsedSaleDeal): string {
+  const parts: string[] = [];
+  if (d.wing) parts.push(`Wing ${d.wing}`);
+  if (d.flatUnit) parts.push(`Flat ${d.flatUnit}`);
+  if (d.floorLabel) parts.push(d.floorLabel);
+  if (parts.length > 0) return parts.join(' · ');
+  if (d.flatNo) return `Flat ${d.flatNo}${d.building ? ` (${d.building})` : ''}`;
+  return d.docTypeEn;
+}
+
+function formatImportedRentFlatType(d: ParsedRentDeal): string {
+  const parts: string[] = [];
+  if (d.wing) parts.push(`Wing ${d.wing}`);
+  if (d.flatUnit) parts.push(`Flat ${d.flatUnit}`);
+  if (d.floor) parts.push(d.floor);
+  if (parts.length > 0) return parts.join(' · ');
+  if (d.flatNo) return `Flat ${d.flatNo}`;
+  return d.building || 'Unit';
+}
+
+function floorStringFromParsed(floorNumeric: number | null, floorLabel: string | null): string {
+  if (floorNumeric !== null) return String(floorNumeric);
+  const m = floorLabel?.match(/\d+/);
+  return m ? m[0] : '';
+}
 
 const DATA_DIR = path.join(process.cwd(), 'data');
 const UPLOADS_FILE = path.join(DATA_DIR, 'uploads.json');
@@ -149,14 +176,25 @@ export function saveUploadedData(
     longitude: 0,
   };
 
+  const geoPin = resolveSocietyMapCenter({
+    slug,
+    name: society.name,
+    latitude: society.latitude,
+    longitude: society.longitude,
+  });
+  if (geoPin.source === 'known-project') {
+    society.latitude = geoPin.lat;
+    society.longitude = geoPin.lng;
+  }
+
   let baseSaleId = store.nextId;
   const newSaleDeals: SaleDeal[] = parsed.saleDeals.map((d) => {
     const id = baseSaleId++;
     const sqft = d.areaSqft || 0;
     const pricePerSqft = sqft > 0 ? Math.round(d.considerationAmt / sqft) : avgPricePerSqft;
-    const flatLabel = d.flatNo
-      ? `Flat ${d.flatNo}${d.building ? ` (${d.building})` : ''}`
-      : d.building ? `Building ${d.building}` : d.docTypeEn;
+    const flatLabel = formatImportedSaleFlatType(d);
+    const wing = d.wing ?? undefined;
+    const flatUnit = d.flatUnit ?? undefined;
 
     return {
       id,
@@ -165,25 +203,31 @@ export function saveUploadedData(
       areaSqft: sqft,
       priceTotal: d.considerationAmt,
       pricePerSqft,
-      floor: d.building || '',
+      floor: floorStringFromParsed(d.floorNumeric, d.floorLabel) || (d.building || ''),
       dealDate: d.registrationDate,
       stampDuty: d.stampDuty,
       registrationFee: d.registrationFee,
+      ...(wing ? { wing } : {}),
+      ...(flatUnit ? { flatUnit } : {}),
     };
   });
 
   const newRentDeals: RentDeal[] = parsed.rentDeals.map((d) => {
     const id = baseSaleId++;
+    const wing = d.wing ?? undefined;
+    const flatUnit = d.flatUnit ?? undefined;
     return {
       id,
       societyId,
-      flatType: d.flatNo ? `Flat ${d.flatNo}` : (d.building || 'Unit'),
+      flatType: formatImportedRentFlatType(d),
       areaSqft: 0,
       rentMonthly: d.monthlyRent,
       deposit: 0,
-      floor: d.floor || '',
+      floor: floorStringFromParsed(d.floorNumeric, d.floor) || '',
       dealDate: d.registrationDate,
       furnishing: '',
+      ...(wing ? { wing } : {}),
+      ...(flatUnit ? { flatUnit } : {}),
     };
   });
 
@@ -219,6 +263,16 @@ export function saveUploadedData(
     existing.rentDeals.push(...uniqueRents);
     existing.uploadedAt = new Date().toISOString();
     existing.society = { ...existing.society, name: societyName.trim(), slug };
+    const geoExisting = resolveSocietyMapCenter({
+      slug,
+      name: societyName.trim(),
+      latitude: existing.society.latitude,
+      longitude: existing.society.longitude,
+    });
+    if (geoExisting.source === 'known-project') {
+      existing.society.latitude = geoExisting.lat;
+      existing.society.longitude = geoExisting.lng;
+    }
 
     store.societies[existingIdx] = existing;
     writeStore(store);

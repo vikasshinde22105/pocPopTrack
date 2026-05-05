@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getCities, getAreas, getSocieties, getSocietyStats, getSaleDeals, getAreaById, getCityById, searchSocieties, inferBHK } from '@/lib/db';
+import { getCities, getAreas, getSocieties, getSocietyStats, getSaleDeals, getAreaById, getCityById, searchSocieties, inferBHK, getSocietyPriceTrendMeta } from '@/lib/db';
 
 export const dynamic = 'force-dynamic';
 
@@ -7,6 +7,7 @@ function enrichSociety(s: ReturnType<typeof getSocieties>[0]) {
   const stats = getSocietyStats(s.id);
   const area = getAreaById(s.areaId);
   const city = area ? getCityById(area.cityId) : undefined;
+  const trendMeta = getSocietyPriceTrendMeta(s.id);
   return {
     ...s,
     areaName: area?.name ?? '',
@@ -18,6 +19,8 @@ function enrichSociety(s: ReturnType<typeof getSocieties>[0]) {
     totalSaleDeals: stats.totalSaleDeals,
     totalRentDeals: stats.totalRentDeals,
     priceRange: stats.priceRange,
+    lastDealDate: trendMeta.lastDealDate,
+    priceTrend: trendMeta.priceTrend,
   };
 }
 

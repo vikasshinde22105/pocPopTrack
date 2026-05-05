@@ -301,6 +301,30 @@ export function getSocietyStats(societyId: number) {
   };
 }
 
+export function getSocietyPriceTrendMeta(societyId: number): {
+  lastDealDate: string | null;
+  priceTrend: 'up' | 'down' | 'flat';
+} {
+  const sales = getSaleDeals(societyId).filter((d) => d.pricePerSqft > 0);
+  if (sales.length === 0) {
+    return { lastDealDate: null, priceTrend: 'flat' };
+  }
+  const lastDealDate = sales[0]?.dealDate ?? null;
+  if (sales.length < 6) {
+    return { lastDealDate, priceTrend: 'flat' };
+  }
+  const n = sales.length;
+  const mid = Math.floor(n / 2);
+  const recentAvg =
+    sales.slice(0, mid).reduce((a, d) => a + d.pricePerSqft, 0) / mid;
+  const olderAvg =
+    sales.slice(mid).reduce((a, d) => a + d.pricePerSqft, 0) / (n - mid);
+  let priceTrend: 'up' | 'down' | 'flat' = 'flat';
+  if (recentAvg > olderAvg * 1.02) priceTrend = 'up';
+  else if (recentAvg < olderAvg * 0.98) priceTrend = 'down';
+  return { lastDealDate, priceTrend };
+}
+
 export function compareSocieties(ids: number[]) {
   return ids
     .map((id) => {

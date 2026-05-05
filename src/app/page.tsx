@@ -6,6 +6,7 @@ import Image from 'next/image';
 import { Building2, MapPin, TrendingUp, Loader2, ShieldCheck, BarChart3, Flame, Sparkles, ArrowRight, IndianRupee, Calculator, Clock } from 'lucide-react';
 import SearchBar from '@/components/SearchBar';
 import SocietyCard from '@/components/SocietyCard';
+import SearchResultsTable from '@/components/SearchResultsTable';
 import { formatINR, formatDate } from '@/lib/format';
 
 const CITY_IMAGES: Record<string, string> = {
@@ -24,6 +25,8 @@ interface SocietyItem {
   areaName: string; cityName: string;
   avgPricePerSqft: number; avgRent2BHK: number;
   totalSaleDeals: number; totalRentDeals: number;
+  lastDealDate?: string | null;
+  priceTrend?: 'up' | 'down' | 'flat';
 }
 
 interface CityItem {
@@ -84,15 +87,29 @@ export default function HomePage() {
         <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 w-full py-16">
           <div className="max-w-3xl mx-auto text-center">
             <div className="inline-flex items-center gap-2 bg-white/10 backdrop-blur-md text-teal-300 text-xs font-semibold tracking-wide uppercase px-4 py-1.5 rounded-full mb-6 border border-white/10">
-              <ShieldCheck className="h-3.5 w-3.5" /> Verified Government Data
+              <ShieldCheck className="h-3.5 w-3.5" /> Govt registration data · Not broker listings
             </div>
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-white mb-5 leading-[1.1]">
-              Know the <span className="text-transparent bg-clip-text bg-gradient-to-r from-teal-400 to-emerald-400">Real Price</span> Before You Buy
+            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-white mb-4 leading-[1.1]">
+              Pricing clarity for <span className="text-transparent bg-clip-text bg-gradient-to-r from-teal-400 to-emerald-400">Indian real estate</span>
             </h1>
-            <p className="text-base sm:text-lg text-slate-300 max-w-2xl mx-auto mb-8 leading-relaxed">
-              Stop guessing. See actual sale prices, stamp duty, rent data and more from government records — all in one place.
+            <p className="text-base sm:text-lg text-slate-300 max-w-2xl mx-auto mb-6 leading-relaxed">
+              Know what similar flats actually sold for — before you negotiate. Built like an execution terminal for property, not a listings portal.
             </p>
-            <SearchBar onSearch={handleSearch} placeholder="Search societies, areas, cities..." />
+            <SearchBar onSearch={handleSearch} placeholder="Search any property / society / area…" />
+            <div className="flex flex-wrap items-center justify-center gap-3 mt-6">
+              <Link
+                href="/check-deal"
+                className="inline-flex items-center justify-center rounded-lg bg-[var(--pt-brand)] px-6 py-3 text-sm font-semibold text-white shadow-lg hover:bg-[var(--pt-brand-hover)] transition-colors"
+              >
+                Check fair price
+              </Link>
+              <Link
+                href="/check-deal"
+                className="inline-flex items-center justify-center rounded-lg border border-white/25 bg-white/10 px-6 py-3 text-sm font-semibold text-white backdrop-blur-sm hover:bg-white/15 transition-colors"
+              >
+                Is this overpriced?
+              </Link>
+            </div>
             <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-5 mt-10">
               <div className="flex items-center gap-2 bg-white/10 backdrop-blur-sm rounded-full px-4 py-2 border border-white/10">
                 <Building2 className="h-4 w-4 text-teal-400" />
@@ -128,17 +145,36 @@ export default function HomePage() {
           {/* Search Results or Featured */}
           <section className="py-12">
             <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-              <h2 className="text-2xl font-bold text-slate-900 mb-6">
-                {searchResults ? `Search Results (${searchResults.length})` : 'Featured Societies'}
+              <h2 className="text-2xl font-bold text-slate-900 mb-2">
+                {searchResults ? `Search results (${searchResults.length})` : 'Featured societies'}
               </h2>
+              {!searchResults && (
+                <p className="text-sm text-slate-500 mb-6">
+                  Actual transaction history — like MagicBricks search, but backed by registrations, not ads.
+                </p>
+              )}
               {displaySocieties.length === 0 ? (
                 <div className="text-center py-16 text-slate-500">
                   <Building2 className="h-12 w-12 mx-auto mb-4 text-slate-300" />
                   <p className="text-lg">No societies found for &quot;{query}&quot;</p>
                 </div>
+              ) : searchResults ? (
+                <SearchResultsTable
+                  societies={searchResults.map((s) => ({
+                    id: s.id,
+                    name: s.name,
+                    slug: s.slug,
+                    areaName: s.areaName,
+                    cityName: s.cityName,
+                    avgPricePerSqft: s.avgPricePerSqft,
+                    totalSaleDeals: s.totalSaleDeals,
+                    lastDealDate: s.lastDealDate ?? null,
+                    priceTrend: s.priceTrend ?? 'flat',
+                  }))}
+                />
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-                  {(searchResults ? displaySocieties : displaySocieties.slice(0, 8)).map((s) => (
+                  {displaySocieties.slice(0, 8).map((s) => (
                     <SocietyCard key={s.id} society={{
                       id: s.id, name: s.name, slug: s.slug, areaName: s.areaName, cityName: s.cityName,
                       avgPrice: s.avgPricePerSqft, avgRent: s.avgRent2BHK,

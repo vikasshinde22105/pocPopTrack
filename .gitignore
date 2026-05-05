@@ -35,6 +35,7 @@ yarn-error.log*
 
 # uploaded data
 /data/uploads.json
+/data/user-sessions.json
 
 # vercel
 .vercel

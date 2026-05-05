@@ -381,7 +381,9 @@ function AdminDashboard({ token, onLogout }: { token: string; onLogout: () => vo
                             <span className="inline-flex items-center gap-1">{c.label} <SortIcon col={c.key} /></span>
                           </th>
                         ))}
-                        <th className="px-4 py-3 text-left font-semibold text-slate-600">Flat / Bldg</th>
+                        <th className="px-4 py-3 text-left font-semibold text-slate-600">Wing</th>
+                        <th className="px-4 py-3 text-left font-semibold text-slate-600">Flat</th>
+                        <th className="px-4 py-3 text-left font-semibold text-slate-600">Floor</th>
                         <th className="px-4 py-3 text-right font-semibold text-slate-600 cursor-pointer hover:bg-slate-100" onClick={() => handleSort('areaSqft')}>
                           <span className="inline-flex items-center gap-1">Sqft <SortIcon col="areaSqft" /></span>
                         </th>
@@ -405,7 +407,8 @@ function AdminDashboard({ token, onLogout }: { token: string; onLogout: () => vo
                     <thead>
                       <tr className="bg-slate-50 border-b border-slate-200">
                         <th className="px-4 py-3 text-left font-semibold text-slate-600">Date</th>
-                        <th className="px-4 py-3 text-left font-semibold text-slate-600">Flat / Building</th>
+                        <th className="px-4 py-3 text-left font-semibold text-slate-600">Wing</th>
+                        <th className="px-4 py-3 text-left font-semibold text-slate-600">Flat</th>
                         <th className="px-4 py-3 text-left font-semibold text-slate-600">Floor</th>
                         <th className="px-4 py-3 text-right font-semibold text-slate-600">Rent</th>
                         <th className="px-4 py-3 text-left font-semibold text-slate-600">Landlord</th>
@@ -416,7 +419,8 @@ function AdminDashboard({ token, onLogout }: { token: string; onLogout: () => vo
                       {preview.rentDeals.map((deal, idx) => (
                         <tr key={deal.id} className={`border-b border-slate-100 hover:bg-teal-50/40 ${idx % 2 === 1 ? 'bg-slate-50/50' : ''}`}>
                           <td className="px-4 py-3 whitespace-nowrap">{formatDate(deal.registrationDate)}</td>
-                          <td className="px-4 py-3">{deal.flatNo || '—'}{deal.building && <span className="text-slate-400 text-xs ml-1">({deal.building})</span>}</td>
+                          <td className="px-4 py-3">{deal.wing || '—'}</td>
+                          <td className="px-4 py-3 tabular-nums">{deal.flatUnit || deal.flatNo || '—'}</td>
                           <td className="px-4 py-3">{deal.floor || '—'}</td>
                           <td className="px-4 py-3 text-right font-medium tabular-nums">{formatINR(deal.monthlyRent)}</td>
                           <td className="px-4 py-3 max-w-[180px] truncate">{deal.landlord || '—'}</td>
@@ -424,7 +428,7 @@ function AdminDashboard({ token, onLogout }: { token: string; onLogout: () => vo
                         </tr>
                       ))}
                       {preview.rentDeals.length === 0 && (
-                        <tr><td colSpan={6} className="px-4 py-12 text-center text-slate-400">No rent records found</td></tr>
+                        <tr><td colSpan={7} className="px-4 py-12 text-center text-slate-400">No rent records found</td></tr>
                       )}
                     </tbody>
                   </table>
@@ -458,7 +462,9 @@ function SaleRow({ deal, idx, expanded, onToggle }: { deal: ParsedSaleDeal; idx:
         <td className="px-4 py-3">{expanded ? <ChevronUp className="h-4 w-4 text-slate-400" /> : <ChevronDown className="h-4 w-4 text-slate-400" />}</td>
         <td className="px-4 py-3 whitespace-nowrap">{formatDate(deal.registrationDate)}</td>
         <td className="px-4 py-3"><span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-slate-100 text-slate-700">{deal.docTypeEn}</span></td>
-        <td className="px-4 py-3">{deal.flatNo || '—'}{deal.building && <span className="text-slate-400 text-xs ml-1">(Bldg {deal.building})</span>}</td>
+        <td className="px-4 py-3">{deal.wing || '—'}</td>
+        <td className="px-4 py-3 tabular-nums">{deal.flatUnit || deal.flatNo || '—'}</td>
+        <td className="px-4 py-3">{deal.floorLabel || '—'}</td>
         <td className="px-4 py-3 text-right tabular-nums">{deal.areaSqft || '—'}</td>
         <td className="px-4 py-3 text-right font-medium tabular-nums">{formatINR(deal.considerationAmt)}</td>
         <td className="px-4 py-3 text-right tabular-nums">{pricePerSqft ? formatINR(pricePerSqft) : '—'}</td>
@@ -466,10 +472,13 @@ function SaleRow({ deal, idx, expanded, onToggle }: { deal: ParsedSaleDeal; idx:
       </tr>
       {expanded && (
         <tr className="bg-slate-50">
-          <td colSpan={8} className="px-6 py-4">
+          <td colSpan={10} className="px-6 py-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
               <div><p className="text-xs font-semibold text-slate-500 mb-1">Seller</p><p className="text-slate-800">{deal.seller || '—'}</p></div>
               <div><p className="text-xs font-semibold text-slate-500 mb-1">Buyer</p><p className="text-slate-800">{deal.buyer || '—'}</p></div>
+              {deal.building && (
+                <div><p className="text-xs font-semibold text-slate-500 mb-1">Building (raw)</p><p className="text-slate-800">{deal.building}</p></div>
+              )}
               <div><p className="text-xs font-semibold text-slate-500 mb-1">Market Value</p><p className="text-slate-800">{deal.marketValue > 0 ? formatINR(deal.marketValue) : '—'}</p></div>
               <div><p className="text-xs font-semibold text-slate-500 mb-1">Reg Fee</p><p className="text-slate-800">{deal.registrationFee > 0 ? formatINR(deal.registrationFee) : '—'}</p></div>
             </div>
