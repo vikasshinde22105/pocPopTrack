@@ -1,7 +1,7 @@
 import DashboardClient from '@/components/dashboard/DashboardClient';
 
 export const metadata = {
-  title: 'Dashboard — PropTrack',
+  title: "Dashboard — PropTrueDeal",
 };
 
 export default function DashboardPage() {

@@ -1,6 +1,6 @@
 import { TrendingUp, Percent } from 'lucide-react';
 import { formatINR } from '@/lib/format';
-import type { FairPriceBand } from '@/lib/fairPrice';
+import type { FairPriceBand } from '@/lib/fairPriceBand';
 
 export default function FairPriceHero({
   societyName,

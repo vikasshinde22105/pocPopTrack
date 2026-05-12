@@ -11,7 +11,7 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "PropTrack — Fair price & transactions from registrations",
+  title: "PropTrueDeal — Fair price & transactions from registrations",
   description:
     "Government registration data for Indian real estate — fair price bands, trends, and deal checks. Not a listings site.",
 };

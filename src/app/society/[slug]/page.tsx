@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { ArrowLeft, Building2, MapPin, Calendar, Users, IndianRupee, Home, Wrench, Bell } from 'lucide-react';
 import Image from 'next/image';
 import { getSocietyBySlug, getAreaWithCity, getSocietyStats, getSaleDeals, getRentDeals, getNearbySocieties, getAreaById, getCityById, inferBHK } from '@/lib/db';
-import { computeFairPriceBand } from '@/lib/fairPrice';
+import { computeFairPriceBand } from '@/lib/fairPriceBand';
 import { getPlanFromCookies } from '@/lib/plan';
 import { formatINR, formatDate } from '@/lib/format';
 import StatCard from '@/components/StatCard';

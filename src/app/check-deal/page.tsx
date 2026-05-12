@@ -2,8 +2,8 @@ import { Suspense } from 'react';
 import CheckDealClient from './CheckDealClient';
 
 export const metadata = {
-  title: 'Check my deal — PropTrack',
-  description: 'Compare your quoted price to registered transactions.',
+  title: "Check my deal — PropTrueDeal",
+  description: "Compare your quoted price to registered transactions.",
 };
 
 export default function CheckDealPage() {

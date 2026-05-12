@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { Scale, ArrowRight } from 'lucide-react';
 import Link from 'next/link';
-import { evaluateDealQuote } from '@/lib/fairPrice';
+import { evaluateDealQuote } from '@/lib/fairPriceQuote';
 import { formatINR } from '@/lib/format';
 
 export default function NegotiationAssistant({

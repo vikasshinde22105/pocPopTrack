@@ -42,6 +42,12 @@ export interface SaleDeal {
   wing?: string;
   /** Parsed flat/unit number from import */
   flatUnit?: string;
+  /** From structured IGR JSON (e.g. SALE) */
+  transactionType?: string;
+  /** From structured IGR JSON (e.g. RESALE) */
+  saleCategory?: string;
+  /** Agreement execution date when present in source */
+  dateOfExecution?: string;
 }
 
 export interface RentDeal {

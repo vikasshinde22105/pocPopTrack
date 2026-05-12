@@ -1,56 +1,10 @@
 import type { City, Area, Society, SaleDeal, RentDeal } from './types';
-import { cities as seedCities, areas as seedAreas, societies as seedSocieties, saleDeals as seedSaleDeals, rentDeals as seedRentDeals } from './data';
-
-type UploadedBundle = {
-  cities: City[];
-  areas: Area[];
-  societies: Society[];
-  saleDeals: SaleDeal[];
-  rentDeals: RentDeal[];
-};
-
-let cachedUploaded: UploadedBundle | null = null;
-let cacheTimestamp = 0;
-
-const isServer = typeof window === 'undefined';
-
-function getUploaded(): UploadedBundle {
-  const empty: UploadedBundle = { cities: [], areas: [], societies: [], saleDeals: [], rentDeals: [] };
-
-  if (!isServer) return empty;
-
-  const now = Date.now();
-  if (cachedUploaded && now - cacheTimestamp < 5000) return cachedUploaded;
-
-  try {
-    const fs = require('fs');
-    const path = require('path');
-    const filePath = path.join(process.cwd(), 'data', 'uploads.json');
-    if (!fs.existsSync(filePath)) {
-      cachedUploaded = empty;
-      cacheTimestamp = now;
-      return empty;
-    }
-    const raw = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
-    const entries = raw.societies || [];
-    cachedUploaded = {
-      cities: entries.map((u: any) => u.city),
-      areas: entries.map((u: any) => u.area),
-      societies: entries.map((u: any) => u.society),
-      saleDeals: entries.flatMap((u: any) => u.saleDeals),
-      rentDeals: entries.flatMap((u: any) => u.rentDeals),
-    };
-    cacheTimestamp = now;
-  } catch {
-    cachedUploaded = empty;
-    cacheTimestamp = now;
-  }
-  return cachedUploaded!;
-}
-
-function norm(s: string): string {
-  return s.replace(/\s+/g, ' ').trim().toLowerCase();
-}
+import { registryFileToSaleDeals } from './societyRegistryMap';
+import {
+  listSocietyRegistryFilenames,
+  readSocietyRegistryFile,
+} from './societyRegistryDisk';
+import { slugFromRegistryFilename } from './societyRegistryStore';
 
 interface MergedData {
   cities: City[];
@@ -60,95 +14,123 @@ interface MergedData {
   rentDeals: RentDeal[];
 }
 
+const isServer = typeof window === 'undefined';
+
 let mergedCache: MergedData | null = null;
 let mergedCacheTs = 0;
+
+const DEFAULT_SOCIETY_IMAGE =
+  'https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?w=1200&h=800&fit=crop';
+
+function norm(s: string): string {
+  return s.replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
+function builderGuess(groupName: string): string {
+  const n = groupName.toLowerCase();
+  if (n.includes('shapoorji')) return 'Shapoorji Pallonji Real Estate';
+  return 'Developer';
+}
+
+/** All app data comes from `data/societies/*.json` registry files (server-only). */
+function loadRegistryMerged(): MergedData {
+  if (!isServer) {
+    return { cities: [], areas: [], societies: [], saleDeals: [], rentDeals: [] };
+  }
+
+  const files = listSocietyRegistryFilenames();
+  const cities: City[] = [];
+  const areas: Area[] = [];
+  const societies: Society[] = [];
+  const saleDeals: SaleDeal[] = [];
+  const rentDeals: RentDeal[] = [];
+
+  let nextCityId = 1;
+  let nextAreaId = 1;
+  let nextSocietyId = 1;
+  const cityKeyToId = new Map<string, number>();
+  const areaKeyToId = new Map<string, number>();
+  let nextDealId = 1;
+
+  for (const file of files) {
+    const raw = readSocietyRegistryFile(file);
+    const slug = slugFromRegistryFilename(file);
+    const loc = raw.locality;
+
+    const cityName = (loc?.city ?? 'Pune').trim();
+    const stateName = (loc?.state ?? 'Maharashtra').trim();
+    const areaName = (loc?.area ?? 'Hadapsar').trim();
+    const pincode = (loc?.pincode ?? '412307').trim();
+
+    const cKey = `${norm(cityName)}|${norm(stateName)}`;
+    let cityId = cityKeyToId.get(cKey);
+    if (cityId == null) {
+      cityId = nextCityId++;
+      cityKeyToId.set(cKey, cityId);
+      cities.push({ id: cityId, name: cityName, state: stateName });
+    }
+
+    const aKey = `${norm(areaName)}|${cityId}`;
+    let areaId = areaKeyToId.get(aKey);
+    if (areaId == null) {
+      areaId = nextAreaId++;
+      areaKeyToId.set(aKey, areaId);
+      areas.push({ id: areaId, name: areaName, cityId, pincode });
+    }
+
+    const societyId = nextSocietyId++;
+    const group = raw.group_name.trim();
+    const addr =
+      loc?.address?.trim() ||
+      `${areaName}, ${cityName} ${pincode}`.trim();
+
+    societies.push({
+      id: societyId,
+      name: group,
+      slug,
+      areaId,
+      address: addr,
+      totalUnits: loc?.totalUnits ?? 0,
+      yearBuilt: loc?.yearBuilt ?? 0,
+      builderName: loc?.builderName?.trim() || builderGuess(group),
+      monthlyMaintenance: loc?.monthlyMaintenance ?? 0,
+      amenities: loc?.amenities ?? [],
+      imageUrl: loc?.imageUrl?.trim() || DEFAULT_SOCIETY_IMAGE,
+      latitude: loc?.latitude ?? 0,
+      longitude: loc?.longitude ?? 0,
+    });
+
+    const { deals, nextDealId: after } = registryFileToSaleDeals(raw, societyId, nextDealId);
+    nextDealId = after;
+    saleDeals.push(...deals);
+  }
+
+  return { cities, areas, societies, saleDeals, rentDeals };
+}
 
 function getMerged(): MergedData {
   const now = Date.now();
   if (mergedCache && now - mergedCacheTs < 5000) return mergedCache;
-
-  const up = getUploaded();
-
-  // Build city ID remap: uploaded city ID -> seed city ID (if name matches)
-  const seedCityByName = new Map(seedCities.map(c => [norm(c.name), c]));
-  const cityIdMap = new Map<number, number>();
-  const extraCities: City[] = [];
-  const seenCityNames = new Set(seedCities.map(c => norm(c.name)));
-
-  for (const c of up.cities) {
-    const n = norm(c.name);
-    const seedMatch = seedCityByName.get(n);
-    if (seedMatch) {
-      cityIdMap.set(c.id, seedMatch.id);
-    } else if (!seenCityNames.has(n)) {
-      seenCityNames.add(n);
-      cityIdMap.set(c.id, c.id);
-      extraCities.push(c);
-    } else {
-      const existing = extraCities.find(ec => norm(ec.name) === n);
-      if (existing) cityIdMap.set(c.id, existing.id);
-    }
-  }
-
-  // Build area ID remap
-  const seedAreaByKey = new Map(seedAreas.map(a => [`${norm(a.name)}|${a.cityId}`, a]));
-  const areaIdMap = new Map<number, number>();
-  const extraAreas: Area[] = [];
-  const seenAreaKeys = new Set(seedAreas.map(a => `${norm(a.name)}|${a.cityId}`));
-
-  for (const a of up.areas) {
-    const remappedCityId = cityIdMap.get(a.cityId) ?? a.cityId;
-    const key = `${norm(a.name)}|${remappedCityId}`;
-    const seedMatch = seedAreaByKey.get(key);
-    if (seedMatch) {
-      areaIdMap.set(a.id, seedMatch.id);
-    } else if (!seenAreaKeys.has(key)) {
-      seenAreaKeys.add(key);
-      const remapped = { ...a, cityId: remappedCityId };
-      areaIdMap.set(a.id, a.id);
-      extraAreas.push(remapped);
-    } else {
-      const existing = extraAreas.find(ea => `${norm(ea.name)}|${ea.cityId}` === key);
-      if (existing) areaIdMap.set(a.id, existing.id);
-    }
-  }
-
-  // Remap societies
-  const seedSlugs = new Set(seedSocieties.map(s => s.slug));
-  const seenSlugs = new Set<string>();
-  const extraSocieties: Society[] = [];
-
-  for (const s of up.societies) {
-    if (seedSlugs.has(s.slug) || seenSlugs.has(s.slug)) continue;
-    seenSlugs.add(s.slug);
-    const remappedAreaId = areaIdMap.get(s.areaId) ?? s.areaId;
-    extraSocieties.push({ ...s, areaId: remappedAreaId });
-  }
-
-  // Remap deals
-  const extraSales = up.saleDeals.map(d => ({
-    ...d,
-  }));
-  const extraRents = up.rentDeals.map(d => ({
-    ...d,
-  }));
-
-  mergedCache = {
-    cities: [...seedCities, ...extraCities],
-    areas: [...seedAreas, ...extraAreas],
-    societies: [...seedSocieties, ...extraSocieties],
-    saleDeals: [...seedSaleDeals, ...extraSales],
-    rentDeals: [...seedRentDeals, ...extraRents],
-  };
+  mergedCache = loadRegistryMerged();
   mergedCacheTs = now;
   return mergedCache;
 }
 
-function allCities(): City[] { return getMerged().cities; }
-function allAreas(): Area[] { return getMerged().areas; }
-function allSocieties(): Society[] { return getMerged().societies; }
-function allSaleDeals(): SaleDeal[] { return getMerged().saleDeals; }
-function allRentDeals(): RentDeal[] { return getMerged().rentDeals; }
+function allCities(): City[] {
+  return getMerged().cities;
+}
+function allAreas(): Area[] {
+  return getMerged().areas;
+}
+function allSocieties(): Society[] {
+  return getMerged().societies;
+}
+function allSaleDeals(): SaleDeal[] {
+  return getMerged().saleDeals;
+}
+function allRentDeals(): RentDeal[] {
+  return getMerged().rentDeals;
+}
 
 export function getCities(): City[] {
   return allCities();
@@ -201,7 +183,7 @@ export function getNearbySocieties(societyId: number, limit = 6): Society[] {
   if (!society) return [];
 
   const sameArea = societies.filter(
-    (s) => s.areaId === society.areaId && s.id !== societyId
+    (s) => s.areaId === society.areaId && s.id !== societyId,
   );
 
   const area = areas.find((a) => a.id === society.areaId);
@@ -212,7 +194,7 @@ export function getNearbySocieties(societyId: number, limit = 6): Society[] {
     .map((a) => a.id);
 
   const sameCityDifferentArea = societies.filter((s) =>
-    sameCityAreaIds.includes(s.areaId)
+    sameCityAreaIds.includes(s.areaId),
   );
 
   return [...sameArea, ...sameCityDifferentArea].slice(0, limit);
@@ -266,10 +248,11 @@ export function getSocietyStats(societyId: number) {
   const sales = allSaleDeals().filter((d) => d.societyId === societyId);
   const rents = allRentDeals().filter((d) => d.societyId === societyId);
 
-  const validSales = sales.filter(d => d.pricePerSqft > 0);
-  const avgPricePerSqft = validSales.length > 0
-    ? Math.round(validSales.reduce((sum, d) => sum + d.pricePerSqft, 0) / validSales.length)
-    : 0;
+  const validSales = sales.filter((d) => d.pricePerSqft > 0);
+  const avgPricePerSqft =
+    validSales.length > 0
+      ? Math.round(validSales.reduce((sum, d) => sum + d.pricePerSqft, 0) / validSales.length)
+      : 0;
 
   const avgRentByBHK = (bhk: string) => {
     const f = rents.filter((r) => {
@@ -296,8 +279,12 @@ export function getSocietyStats(societyId: number) {
     avgPrice3BHK: avgSaleByBHK('3 BHK'),
     totalSaleDeals: sales.length,
     totalRentDeals: rents.length,
-    priceRange: prices.length > 0 ? { min: Math.min(...prices), max: Math.max(...prices) } : { min: 0, max: 0 },
-    rentRange: rentAmounts.length > 0 ? { min: Math.min(...rentAmounts), max: Math.max(...rentAmounts) } : { min: 0, max: 0 },
+    priceRange:
+      prices.length > 0 ? { min: Math.min(...prices), max: Math.max(...prices) } : { min: 0, max: 0 },
+    rentRange:
+      rentAmounts.length > 0
+        ? { min: Math.min(...rentAmounts), max: Math.max(...rentAmounts) }
+        : { min: 0, max: 0 },
   };
 }
 
@@ -315,10 +302,8 @@ export function getSocietyPriceTrendMeta(societyId: number): {
   }
   const n = sales.length;
   const mid = Math.floor(n / 2);
-  const recentAvg =
-    sales.slice(0, mid).reduce((a, d) => a + d.pricePerSqft, 0) / mid;
-  const olderAvg =
-    sales.slice(mid).reduce((a, d) => a + d.pricePerSqft, 0) / (n - mid);
+  const recentAvg = sales.slice(0, mid).reduce((a, d) => a + d.pricePerSqft, 0) / mid;
+  const olderAvg = sales.slice(mid).reduce((a, d) => a + d.pricePerSqft, 0) / (n - mid);
   let priceTrend: 'up' | 'down' | 'flat' = 'flat';
   if (recentAvg > olderAvg * 1.02) priceTrend = 'up';
   else if (recentAvg < olderAvg * 0.98) priceTrend = 'down';
@@ -332,14 +317,17 @@ export function compareSocieties(ids: number[]) {
       if (!society) return null;
       const stats = getSocietyStats(id);
       const location = getAreaWithCity(society.areaId);
-      return { society, stats, areaName: location?.area.name ?? '', cityName: location?.city.name ?? '' };
+      return {
+        society,
+        stats,
+        areaName: location?.area.name ?? '',
+        cityName: location?.city.name ?? '',
+      };
     })
     .filter((item): item is NonNullable<typeof item> => item !== null);
 }
 
 export function invalidateUploadCache() {
-  cachedUploaded = null;
-  cacheTimestamp = 0;
   mergedCache = null;
   mergedCacheTs = 0;
 }

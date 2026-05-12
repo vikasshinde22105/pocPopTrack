@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { ArrowLeft, CheckCircle2, AlertTriangle, XCircle, Sparkles } from 'lucide-react';
-import { evaluateDealQuote } from '@/lib/fairPrice';
+import { evaluateDealQuote } from '@/lib/fairPriceQuote';
 import { formatINR } from '@/lib/format';
 
 interface SocietyOption {
